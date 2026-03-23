@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Metrics - MediCare AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="antialiased min-h-screen flex flex-col md:flex-row bg-gray-50 dark:bg-gray-900">
+    
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-white dark:bg-gray-800 shadow-xl flex flex-col justify-between sidebar-anim hidden md:flex h-screen sticky top-0">
+        <div class="p-6">
+            <div class="flex items-center gap-3 mb-10 text-blue-600 dark:text-blue-400">
+                <i data-lucide="activity" class="w-8 h-8"></i>
+                <h2 class="text-2xl font-bold tracking-tight">MediCare AI</h2>
+            </div>
+            <nav class="flex flex-col gap-2">
+                <a href="dashboard.html" class="flex items-center gap-3 p-4 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold transition">
+                    <i data-lucide="layout-dashboard" class="w-6 h-6"></i> Dashboard
+                </a>
+                <a href="medications.html" class="flex items-center gap-3 p-4 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold transition">
+                    <i data-lucide="pill" class="w-6 h-6"></i> Medications
+                </a>
+                <a href="health.html" class="flex items-center gap-3 p-4 rounded-xl bg-blue-50 dark:bg-gray-700 text-blue-700 dark:text-blue-300 font-semibold transition">
+                    <i data-lucide="heart-pulse" class="w-6 h-6"></i> Health Metrics
+                </a>
+                <a href="ai.html" class="flex items-center gap-3 p-4 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold transition">
+                    <i data-lucide="brain-circuit" class="w-6 h-6"></i> AI Prediction
+                </a>
+            </nav>
+        </div>
+        <div class="p-6 border-t border-gray-100 dark:border-gray-700 flex justify-center">
+            <a href="dashboard.html" class="flex items-center gap-2 font-bold text-gray-500 hover:text-gray-800 dark:text-gray-400">
+                <i data-lucide="arrow-left" class="w-5 h-5"></i> Back 
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-4 md:p-8 flex flex-col overflow-y-auto w-full">
+        
+        <header class="flex justify-between items-center mb-8 w-full animate-fade-in">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Health Monitoring</h1>
+        </header>
+
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- Add Vitals Form -->
+            <div class="card p-8 rounded-3xl shadow-lg border border-gray-100 dark:border-gray-800 summary-card h-min">
+                <h2 class="text-2xl font-bold mb-6 text-green-600 flex items-center gap-2">
+                    <i data-lucide="activity-square" class="w-6 h-6"></i> Log New Vitals
+                </h2>
+                <form id="addHealthForm" class="flex flex-col gap-5">
+                    <div>
+                        <label class="block text-gray-600 dark:text-gray-400 font-bold mb-2">Blood Pressure (mmHg)</label>
+                        <input type="text" id="bp" required placeholder="e.g. 120/80" class="w-full p-4 rounded-xl border-2 border-gray-300 dark:border-gray-600 focus:border-green-500 bg-transparent outline-none high-contrast-focus text-lg dark:text-white" />
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 dark:text-gray-400 font-bold mb-2">Blood Sugar Level (mg/dL)</label>
+                        <input type="number" id="sugar" required placeholder="e.g. 105" class="w-full p-4 rounded-xl border-2 border-gray-300 dark:border-gray-600 focus:border-green-500 bg-transparent outline-none high-contrast-focus text-lg dark:text-white" />
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 dark:text-gray-400 font-bold mb-2">Heart Rate (bpm)</label>
+                        <input type="number" id="heartRate" required placeholder="e.g. 72" class="w-full p-4 rounded-xl border-2 border-gray-300 dark:border-gray-600 focus:border-green-500 bg-transparent outline-none high-contrast-focus text-lg dark:text-white" />
+                    </div>
+                    <button type="submit" class="w-full p-4 bg-green-500 text-white rounded-xl text-xl font-bold hover:bg-green-600 transition shadow-lg mt-2 flex items-center justify-center gap-2">
+                        Save Vitals <i data-lucide="save" class="w-5 h-5"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- List of Vitals -->
+            <div class="card p-8 rounded-3xl shadow-lg border border-gray-100 dark:border-gray-800 summary-card">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-white flex items-center gap-2">
+                    <i data-lucide="history" class="w-6 h-6 text-blue-500"></i> History
+                </h2>
+                <div id="healthList" class="flex flex-col gap-4 overflow-y-auto max-h-[600px] p-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+        
+    </main>
+    
+    <div id="reminderRoot"></div> <!-- Globally required popup container -->
+
+    <script src="js/app.js"></script>
+    <script src="js/animations.js"></script>
+    <script src="js/medication.js"></script> <!-- For popup reminder dependencies -->
+    <script src="js/reminder.js"></script>
+    <script src="js/health.js"></script>
+    <script>
+        lucide.createIcons();
+        document.addEventListener("DOMContentLoaded", () => {
+            gsap.from(".sidebar-anim", { x: -50, opacity: 0, duration: 0.8, ease: "power2.out" });
+            gsap.from(".animate-fade-in", { y: -20, opacity: 0, duration: 0.8, delay: 0.2 });
+            gsap.from(".summary-card", { scale: 0.95, opacity: 0, duration: 0.6, delay: 0.3, stagger: 0.2, ease: "power2.out" });
+            renderHealthList();
+        });
+    </script>
+</body>
+</html>
