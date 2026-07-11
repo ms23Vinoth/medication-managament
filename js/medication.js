@@ -4,11 +4,34 @@
 const userRef = DataStorage.getUser();
 const medStorageKey = userRef ? `meds_${userRef.id}` : "meds_demo";
 
-function getMeds() {
-    return DataStorage.get(medStorageKey) || [];
+let cachedMeds = [];
+
+// Sync with Supabase on load
+async function syncMeds() {
+    if (supabase && userRef) {
+        const { data, error } = await supabase
+            .from('medications')
+            .select('*')
+            .eq('user_id', userRef.id)
+            .order('time', { ascending: true });
+        
+        if (!error && data) {
+            cachedMeds = data;
+            DataStorage.set(medStorageKey, cachedMeds);
+        } else {
+            cachedMeds = DataStorage.get(medStorageKey) || [];
+        }
+    } else {
+        cachedMeds = DataStorage.get(medStorageKey) || [];
+    }
 }
 
-function saveMeds(meds) {
+function getMeds() {
+    return cachedMeds;
+}
+
+async function saveMeds(meds) {
+    cachedMeds = meds;
     DataStorage.set(medStorageKey, meds);
     updateDashboardStats();
 }
@@ -16,7 +39,7 @@ function saveMeds(meds) {
 // Add medicine form
 const addMedForm = document.getElementById("addMedForm");
 if (addMedForm) {
-    addMedForm.addEventListener("submit", (e) => {
+    addMedForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const name = document.getElementById("medName").value;
         const dosage = document.getElementById("medDosage").value;
@@ -32,8 +55,28 @@ if (addMedForm) {
             date: new Date().toISOString().split('T')[0] // today's date
         };
 
+        if (supabase && userRef) {
+            const { data, error } = await supabase
+                .from('medications')
+                .insert([
+                    {
+                        name: newMed.name,
+                        dosage: newMed.dosage,
+                        time: newMed.time,
+                        status: newMed.status,
+                        date: newMed.date,
+                        user_id: userRef.id
+                    }
+                ])
+                .select();
+            
+            if (!error && data && data.length > 0) {
+                newMed.id = data[0].id;
+            }
+        }
+
         meds.push(newMed);
-        saveMeds(meds);
+        await saveMeds(meds);
 
         addMedForm.reset();
         
@@ -43,21 +86,35 @@ if (addMedForm) {
     });
 }
 
-function updateMedStatus(id, newStatus) {
+async function updateMedStatus(id, newStatus) {
     const meds = getMeds();
     const idx = meds.findIndex(m => m.id === id);
     if (idx !== -1) {
         meds[idx].status = newStatus;
-        saveMeds(meds);
+        await saveMeds(meds);
         renderMedsList();
+
+        if (supabase && userRef) {
+            await supabase
+                .from('medications')
+                .update({ status: newStatus })
+                .eq('id', id);
+        }
     }
 }
 
-function deleteMed(id) {
+async function deleteMed(id) {
     let meds = getMeds();
     meds = meds.filter(m => m.id !== id);
-    saveMeds(meds);
+    await saveMeds(meds);
     renderMedsList();
+
+    if (supabase && userRef) {
+        await supabase
+            .from('medications')
+            .delete()
+            .eq('id', id);
+    }
 }
 
 function renderMedsList() {
@@ -148,16 +205,31 @@ function updateDashboardStats() {
 }
 
 // Load default fake patient data if empty ON FIRST RUN ONLY
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+    // Initial sync
+    await syncMeds();
+
     if (getMeds().length === 0 && !localStorage.getItem("meds_seeded")) {
         const dummyMeds = [
-            { id: 101, name: "Aspirin", dosage: "1 Pill", time: "08:00", status: "Taken", date: new Date().toISOString().split('T')[0] },
-            { id: 102, name: "Metformin", dosage: "500 mg", time: "14:30", status: "Pending", date: new Date().toISOString().split('T')[0] },
-            { id: 103, name: "Atorvastatin", dosage: "20 mg", time: "21:00", status: "Pending", date: new Date().toISOString().split('T')[0] }
+            { name: "Aspirin", dosage: "1 Pill", time: "08:00", status: "Taken", date: new Date().toISOString().split('T')[0] },
+            { name: "Metformin", dosage: "500 mg", time: "14:30", status: "Pending", date: new Date().toISOString().split('T')[0] },
+            { name: "Atorvastatin", dosage: "20 mg", time: "21:00", status: "Pending", date: new Date().toISOString().split('T')[0] }
         ];
-        saveMeds(dummyMeds);
+
+        if (supabase && userRef) {
+            const dbMeds = dummyMeds.map(m => ({ ...m, user_id: userRef.id }));
+            const { data, error } = await supabase.from('medications').insert(dbMeds).select();
+            if (!error && data) {
+                await saveMeds(data);
+            } else {
+                await saveMeds(dummyMeds.map((m, i) => ({ ...m, id: 101 + i })));
+            }
+        } else {
+            await saveMeds(dummyMeds.map((m, i) => ({ ...m, id: 101 + i })));
+        }
         localStorage.setItem("meds_seeded", "true");
-        if(document.getElementById("medList")) renderMedsList();
-        updateDashboardStats();
     }
+    
+    if (document.getElementById("medList")) renderMedsList();
+    updateDashboardStats();
 });

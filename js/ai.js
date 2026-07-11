@@ -1,6 +1,9 @@
 // AI Prediction Logic based on Medication History
 
-function calculateRisk() {
+async function calculateRisk() {
+    if (typeof syncMeds === 'function') {
+        await syncMeds();
+    }
     const meds = getMeds(); // Uses global from medication.js
     let totalMeds = meds.length;
     

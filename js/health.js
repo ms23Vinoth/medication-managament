@@ -1,37 +1,82 @@
 // Health metrics local storage logic
-const hrStorageKey = "health_records";
+const hrStorageKey = userRef ? `health_${userRef.id}` : "health_records";
 
-function getHealthRecords() {
-    return DataStorage.get(hrStorageKey) || [];
+let cachedHealthRecords = [];
+
+// Sync with Supabase on load
+async function syncHealthRecords() {
+    if (supabase && userRef) {
+        const { data, error } = await supabase
+            .from('health_records')
+            .select('*')
+            .eq('user_id', userRef.id)
+            .order('created_at', { ascending: false });
+        
+        if (!error && data) {
+            cachedHealthRecords = data;
+            DataStorage.set(hrStorageKey, cachedHealthRecords);
+        } else {
+            cachedHealthRecords = DataStorage.get(hrStorageKey) || [];
+        }
+    } else {
+        cachedHealthRecords = DataStorage.get(hrStorageKey) || [];
+    }
 }
 
-function saveHealthRecords(records) {
+function getHealthRecords() {
+    return cachedHealthRecords;
+}
+
+async function saveHealthRecords(records) {
+    cachedHealthRecords = records;
     DataStorage.set(hrStorageKey, records);
 }
 
 // Form Handlers
 const addHealthForm = document.getElementById("addHealthForm");
 if (addHealthForm) {
-    addHealthForm.addEventListener("submit", (e) => {
+    addHealthForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const bp = document.getElementById("bp").value;
         const sugar = document.getElementById("sugar").value;
         const hr = document.getElementById("heartRate").value;
 
         const records = getHealthRecords();
-        records.unshift({
+        const newRecord = {
             id: Date.now(),
             bp,
             sugar,
             hr,
             date: new Date().toLocaleDateString(),
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        });
+        };
+
+        if (supabase && userRef) {
+            const { data, error } = await supabase
+                .from('health_records')
+                .insert([
+                    {
+                        bp: newRecord.bp,
+                        sugar: newRecord.sugar,
+                        hr: newRecord.hr,
+                        date: newRecord.date,
+                        time: newRecord.time,
+                        user_id: userRef.id
+                    }
+                ])
+                .select();
+            
+            if (!error && data && data.length > 0) {
+                newRecord.id = data[0].id;
+            }
+        }
+
+        records.unshift(newRecord);
 
         // Keep last 30 entries maximum for demo scope
         if (records.length > 30) records.length = 30;
 
-        saveHealthRecords(records);
+        await saveHealthRecords(records);
         addHealthForm.reset();
         
         gsap.fromTo(addHealthForm, { opacity: 0, scale: 0.95 }, { opacity: 1, scale: 1, duration: 0.4 });
@@ -91,13 +136,28 @@ function triggerCaregiverAlert() {
 }
 
 // Seed mock records for demo
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+    await syncHealthRecords();
+
     if (getHealthRecords().length === 0 && !localStorage.getItem("health_seeded")) {
-        saveHealthRecords([
-            { id: 1001, bp: "125/80", sugar: "102", hr: "72", date: new Date().toLocaleDateString(), time: "09:00 AM" },
-            { id: 1002, bp: "130/85", sugar: "140", hr: "80", date: new Date(Date.now()-86400000).toLocaleDateString(), time: "08:30 AM" }
-        ]);
+        const dummyRecords = [
+            { bp: "125/80", sugar: "102", hr: "72", date: new Date().toLocaleDateString(), time: "09:00 AM" },
+            { bp: "130/85", sugar: "140", hr: "80", date: new Date(Date.now()-86400000).toLocaleDateString(), time: "08:30 AM" }
+        ];
+
+        if (supabase && userRef) {
+            const dbRecords = dummyRecords.map(r => ({ ...r, user_id: userRef.id }));
+            const { data, error } = await supabase.from('health_records').insert(dbRecords).select();
+            if (!error && data) {
+                await saveHealthRecords(data);
+            } else {
+                await saveHealthRecords(dummyRecords.map((r, i) => ({ ...r, id: 1001 + i })));
+            }
+        } else {
+            await saveHealthRecords(dummyRecords.map((r, i) => ({ ...r, id: 1001 + i })));
+        }
         localStorage.setItem("health_seeded", "true");
-        if(document.getElementById("healthList")) renderHealthList();
     }
+    
+    if(document.getElementById("healthList")) renderHealthList();
 });
